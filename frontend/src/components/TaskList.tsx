@@ -14,50 +14,77 @@ function TaskList() {
   const [priority, setPriority] = useState('Medium')
   const [dueDate, setDueDate] = useState('')
 
-  const token = localStorage.getItem('token')
-
   useEffect(() => {
-    fetch('http://localhost:3000/api/tasks', {
-      headers: {
-        Authorization: `Bearer ${token}`
+    const token = localStorage.getItem('token')
+
+    async function fetchTasks() {
+      try {
+        const response = await fetch(
+          'http://localhost:3000/api/tasks',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        if (!response.ok) {
+          console.error('Failed to fetch tasks:', response.status)
+          return
+        }
+
+        const data = await response.json()
+
+        if (Array.isArray(data)) {
+          setTasks(data)
+        }
+      } catch (error) {
+        console.error('Error fetching tasks:', error)
       }
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        setTasks(data)
-      })
-  }, [token])
+    }
+
+    fetchTasks()
+  }, [])
 
   async function addTask() {
     if (newTask.trim() === '') {
       return
     }
 
-    const response = await fetch(
-      'http://localhost:3000/api/tasks',
-      {
-        method: 'POST',
+    const token = localStorage.getItem('token')
 
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+    try {
+      const response = await fetch(
+        'http://localhost:3000/api/tasks',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            title: newTask.trim(),
+            priority,
+            due_date: dueDate || null
+          })
+        }
+      )
 
-        body: JSON.stringify({
-          title: newTask,
-          priority: priority,
-          due_date: dueDate || null
-        })
+      const data = await response.json()
+
+      if (!response.ok) {
+        console.error('Failed to add task:', data)
+        return
       }
-    )
 
-    const task = await response.json()
+      setTasks((currentTasks) => [...currentTasks, data])
 
-    setTasks([...tasks, task])
-
-    setNewTask('')
-    setPriority('Medium')
-    setDueDate('')
+      setNewTask('')
+      setPriority('Medium')
+      setDueDate('')
+    } catch (error) {
+      console.error('Error adding task:', error)
+    }
   }
 
   async function toggleTask(id: number) {
@@ -65,50 +92,78 @@ function TaskList() {
       (task) => task.id === id
     )
 
-    if (!task) return
+    if (!task) {
+      return
+    }
 
-    const response = await fetch(
-      `http://localhost:3000/api/tasks/${id}`,
-      {
-        method: 'PATCH',
+    const token = localStorage.getItem('token')
 
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-
-        body: JSON.stringify({
-          completed: !task.completed
-        })
-      }
-    )
-
-    const updatedTask = await response.json()
-
-    setTasks(
-      tasks.map((task) =>
-        task.id === id ? updatedTask : task
+    try {
+      const response = await fetch(
+        `http://localhost:3000/api/tasks/${id}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            completed: !task.completed
+          })
+        }
       )
-    )
+
+      const updatedTask = await response.json()
+
+      if (!response.ok) {
+        console.error(
+          'Failed to update task:',
+          updatedTask
+        )
+        return
+      }
+
+      setTasks((currentTasks) =>
+        currentTasks.map((task) =>
+          task.id === id ? updatedTask : task
+        )
+      )
+    } catch (error) {
+      console.error('Error updating task:', error)
+    }
   }
 
   async function deleteTask(id: number) {
-    await fetch(
-      `http://localhost:3000/api/tasks/${id}`,
-      {
-        method: 'DELETE',
+    const token = localStorage.getItem('token')
 
-        headers: {
-          Authorization: `Bearer ${token}`
+    try {
+      const response = await fetch(
+        `http://localhost:3000/api/tasks/${id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
         }
-      }
-    )
-
-    setTasks(
-      tasks.filter(
-        (task) => task.id !== id
       )
-    )
+
+      if (!response.ok) {
+        const data = await response.json()
+        console.error(
+          'Failed to delete task:',
+          data
+        )
+        return
+      }
+
+      setTasks((currentTasks) =>
+        currentTasks.filter(
+          (task) => task.id !== id
+        )
+      )
+    } catch (error) {
+      console.error('Error deleting task:', error)
+    }
   }
 
   function getDueStatus(date: string | null) {
@@ -124,7 +179,7 @@ function TaskList() {
 
     const difference = Math.ceil(
       (due.getTime() - today.getTime()) /
-      (1000 * 60 * 60 * 24)
+        (1000 * 60 * 60 * 24)
     )
 
     if (difference < 0) {
@@ -194,7 +249,6 @@ function TaskList() {
         </button>
 
       </div>
-
 
       <div className="tasks">
 

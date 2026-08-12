@@ -60,7 +60,9 @@ function App() {
   // Main dashboard
   return (
     <div className="app">
-
+      <h1 style={{ color: 'red', position: 'relative', zIndex: 9999 }}>
+      TEST
+    </h1>
       <Sidebar />
       
 

@@ -1,27 +1,37 @@
+require('dotenv').config()
 const express = require('express')
+const jwt = require('jsonwebtoken')
 const cors = require('cors')
 const { Pool } = require('pg')
 const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
 
 const app = express()
 
-app.use(cors())
+app.use(cors({
+  origin: 'http://localhost:5173'
+}))
 app.use(express.json())
 
 const pool = new Pool({
-  user: 'postgres',
-  host: 'localhost',
-  database: 'campusflow',
-  password: 'krish',
-  port: 5432
+  user: process.env.DB_USER,
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT,
+  database: process.env.DB_NAME ,
+  password: process.env.DB_PASSWORD,
 })
-const JWT_SECRET = 'campusflow_secret_key_change_later'
+pool.query('SELECT NOW()', (err, result) => {
+  if (err) {
+    console.error('DATABASE CONNECTION ERROR:', err)
+  } else {
+    console.log('DATABASE CONNECTED:', result.rows[0])
+  }
+})
+const JWT_SECRET = process.env.JWT_SECRET
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization
 
-  if (!authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({
       error: 'Authentication required'
     })
@@ -76,7 +86,13 @@ app.get('/api/tasks', authenticateToken, async (req, res) => {
 app.post('/api/tasks', authenticateToken, async (req, res) => {
   try {
     const { title, priority, due_date } = req.body
+    const allowedPriorities = ['High', 'Medium', 'Low']
 
+if (priority && !allowedPriorities.includes(priority)) {
+  return res.status(400).json({
+    error: 'Invalid priority'
+  })
+}
     console.log('NEW TASK:', {
       title,
       priority,
@@ -116,7 +132,11 @@ app.post('/api/tasks', authenticateToken, async (req, res) => {
 app.patch('/api/tasks/:id', authenticateToken, async (req, res) => {
   try {
     const { completed } = req.body
-
+if (typeof completed !== 'boolean') {
+  return res.status(400).json({
+    error: 'completed must be a boolean'
+  })
+}
     const result = await pool.query(
       `UPDATE tasks
        SET completed = $1
@@ -347,6 +367,8 @@ app.post('/api/auth/login', async (req, res) => {
   }
 })
 
-app.listen(3000, () => {
-  console.log('Server running on http://localhost:3000')
+const PORT = process.env.PORT || 3000
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`)
 })

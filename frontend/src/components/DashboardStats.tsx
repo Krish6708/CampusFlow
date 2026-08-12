@@ -7,7 +7,6 @@ type Stats = {
 }
 
 function DashboardStats() {
-
   const [stats, setStats] = useState<Stats>({
     totalTasks: 0,
     completedTasks: 0,
@@ -15,19 +14,41 @@ function DashboardStats() {
   })
 
   useEffect(() => {
-
     const token = localStorage.getItem('token')
 
-    fetch('http://localhost:3000/api/stats', {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        setStats(data)
-      })
+    async function fetchStats() {
+      try {
+        const response = await fetch(
+          'http://localhost:3000/api/stats',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
 
+        if (!response.ok) {
+          console.error(
+            'Failed to fetch stats:',
+            response.status
+          )
+          return
+        }
+
+        const data = await response.json()
+
+        setStats({
+          totalTasks: Number(data.totalTasks) || 0,
+          completedTasks: Number(data.completedTasks) || 0,
+          upcomingDeadlines:
+            Number(data.upcomingDeadlines) || 0
+        })
+      } catch (error) {
+        console.error('Error fetching stats:', error)
+      }
+    }
+
+    fetchStats()
   }, [])
 
   return (
